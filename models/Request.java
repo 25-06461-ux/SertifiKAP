@@ -1,6 +1,5 @@
 package models;
 
-import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -10,8 +9,9 @@ import java.util.List;
 
 import utilities.Validator;
 
-// One document request. Serializable so it can be saved to the .dat file.
-public class Request implements Serializable {
+// One document request. Serializable through Person, so it can be saved to the .dat file.
+// fullName and contactNumber are inherited from Person (use getFullName() / getContactNumber()).
+public class Request extends Person {
     private static final long serialVersionUID = 1L;
 
     // Resident's details are final: they cannot change after submission.
@@ -21,17 +21,15 @@ public class Request implements Serializable {
     // tells "Q1 of Dec 1" and "Q1 of Dec 2" apart. (null in records saved by older versions;
     // getRequestDate() then reads the day from the reference number instead.)
     private final LocalDate requestDate;
-    private final String fullName;
     private final LocalDate birthdate;
     private final int age;
     private final String address;
     private final int yearsOfResidency;
-    private final String contactNumber;
     private final String purpose;
     // The FIRST requested document. Kept so records saved before multi-document requests existed
     // still load; use getDocumentTypes() to get everything that was requested.
     private final DocumentType documentType;
-    // NEW: every document requested in this ONE transaction (null in records saved by older versions).
+    // Every document requested in this ONE transaction (null in records saved by older versions).
     private final List<DocumentType> documentTypes;
     // The pick-up schedule chosen by the resident (null in records saved by older versions).
     private final LocalDate pickUpDate;
@@ -56,50 +54,55 @@ public class Request implements Serializable {
                    LocalDate birthdate, int age, String address, int yearsOfResidency,
                    String contactNumber, String purpose, List<DocumentType> documentTypes,
                    LocalDate pickUpDate, String pickUpSlot) {
+
+        super(fullName, contactNumber);
+
         this.referenceNumber = referenceNumber;
         this.queueNumber = queueNumber;
         this.requestDate = requestDate;
-        this.fullName = fullName;
         this.birthdate = birthdate;
         this.age = age;
         this.address = address;
         this.yearsOfResidency = yearsOfResidency;
-        this.contactNumber = contactNumber;
         this.purpose = purpose;
-        this.documentTypes = documentTypes == null ? new ArrayList<DocumentType>() : new ArrayList<>(documentTypes);
-        this.documentType = this.documentTypes.isEmpty() ? null : this.documentTypes.get(0);
+        this.documentTypes = documentTypes == null
+                ? new ArrayList<DocumentType>()
+                : new ArrayList<>(documentTypes);
+        this.documentType = this.documentTypes.isEmpty()
+                ? null
+                : this.documentTypes.get(0);
         this.pickUpDate = pickUpDate;
         this.pickUpSlot = pickUpSlot;
-        this.status = Status.PENDING; // every new request starts as Pending
+        this.status = Status.PENDING;
     }
 
     // Getters: read-only access to the private fields above.
+    // (getFullName() and getContactNumber() are inherited from Person.)
     public String getReferenceNumber() { return referenceNumber; }
     public int getQueueNumber() { return queueNumber; }
-    public String getFullName() { return fullName; }
     public LocalDate getBirthdate() { return birthdate; }
     public int getAge() { return age; }
     public String getAddress() { return address; }
     public int getYearsOfResidency() { return yearsOfResidency; }
-    public String getContactNumber() { return contactNumber; }
     public String getPurpose() { return purpose; }
+
     // The first requested document (see getDocumentTypes() for all of them).
     public DocumentType getDocumentType() {
         List<DocumentType> all = getDocumentTypes();
         return all.isEmpty() ? null : all.get(0);
     }
 
-    // NEW: ALL documents of this transaction. Works for old single-document records too.
+    // ALL documents of this transaction. Works for old single-document records too.
     public List<DocumentType> getDocumentTypes() {
         if (documentTypes != null && !documentTypes.isEmpty()) return Collections.unmodifiableList(documentTypes);
         if (documentType != null) return Collections.singletonList(documentType);
         return Collections.emptyList();
     }
 
-    // NEW: how many documents are in this transaction.
+    // How many documents are in this transaction.
     public int getDocumentCount() { return getDocumentTypes().size(); }
 
-    // NEW: all documents on one line, e.g. "Barangay Clearance, Certificate of Residency".
+    // All documents on one line, e.g. "Barangay Clearance, Certificate of Residency".
     public String getDocumentsLabel() {
         StringBuilder sb = new StringBuilder();
         for (DocumentType t : getDocumentTypes()) {
@@ -108,6 +111,7 @@ public class Request implements Serializable {
         }
         return sb.toString();
     }
+
     public LocalDate getPickUpDate() { return pickUpDate; }
     public String getPickUpSlot() { return pickUpSlot; }
     public Status getStatus() { return status; }
@@ -138,7 +142,7 @@ public class Request implements Serializable {
         return pickUpDate.format(Validator.PICKUP_FMT) + ", " + pickUpSlot;
     }
 
-    /* ---------- NEW: rules about what the staff may do with this request ---------- */
+    /* ---------- Rules about what the staff may do with this request ---------- */
 
     // Only a request that is being reviewed can be approved (it must be read first).
     public boolean canBeApproved() { return status == Status.UNDER_REVIEW; }
@@ -151,11 +155,11 @@ public class Request implements Serializable {
     public List<String> getMissingInformation() {
         List<String> missing = new ArrayList<>();
         if (referenceNumber == null || referenceNumber.trim().isEmpty()) missing.add("reference number");
-        if (fullName == null || !Validator.isValidName(fullName)) missing.add("full name");
+        if (getFullName() == null || !Validator.isValidName(getFullName())) missing.add("full name");
         if (birthdate == null) missing.add("birthdate");
         if (age < 0 || age > 120) missing.add("age");
         if (yearsOfResidency < 0 || yearsOfResidency > age) missing.add("years of residency");
-        if (contactNumber == null || !Validator.isValidContact(contactNumber)) missing.add("contact number");
+        if (getContactNumber() == null || !Validator.isValidContact(getContactNumber())) missing.add("contact number");
         if (purpose == null || purpose.trim().isEmpty()) missing.add("purpose of request");
         List<DocumentType> docs = getDocumentTypes();
         if (docs.isEmpty()) missing.add("document type");
